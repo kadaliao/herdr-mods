@@ -10,8 +10,9 @@ numbers that turn yellow or red when something needs attention.
 - One line of 12px text in `muted`, 12px between segments, lined up with the tabs (the lower 35px of a
   46px row; centered in a strip under 40px high).
 - **Network:** a down and an up arrow, each with a speed such as `1.2M` or `85K` (bytes per second).
-- **CPU**, **memory**, **battery:** a 13px icon in `dim` and a percentage. The battery icon shows full,
-  medium, low, charging or plugged in; without a battery the segment is missing.
+- **CPU**, **memory**, **battery:** a 13px icon in `dim` and a percentage. The battery stands upright, so
+  it can't be taken for the memory stick, and shows full, medium, low, charging or plugged in. Without a
+  battery the segment is missing.
 - **Warnings** color icon and number, `ansi3` then `ansi1`: CPU from 70% and 90%; memory by macOS's own
   pressure level (on Linux from 85% and 95%); battery from 20% and 10% while discharging.
 
@@ -36,7 +37,7 @@ numbers that turn yellow or red when something needs attention.
 - One `sh` script per update. macOS: `iostat`, `vm_stat`, `sysctl`, `route`, `netstat`, `pmset`. Linux:
   `/proc`, `/sys/class/power_supply`. No files written, no network access.
 - `herdr`: `exec`, `layout`, `window`, `run("layout.resize")`.
-- Icons: Lucide (ISC), in `icons/`.
+- Icons: Lucide (ISC), in `icons/`; the batteries are drawn upright after Lucide's.
 
 ## Watch out
 
