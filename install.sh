@@ -2,7 +2,9 @@
 # Installs or updates a mod from this repository in the Herdr app.
 #
 #   ./install.sh explorer                   copy the mod
-#   ./install.sh explorer --layout <name>   and show it as the Files panel of that layout
+#   ./install.sh explorer --layout <name>   and put it in that layout
+#
+# Where a mod goes: explorer becomes the Files panel, status-bar the right end of the tab row.
 #
 # Writes only mods/<mod>/ in the app's folder and, with --layout, that layout's file (a copy is
 # kept beside it as <name>.json.bak). HERDR_APP_HOME picks another app folder.
@@ -10,7 +12,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 app=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
 mod=${1:-}
-if [ -z "$mod" ] || [ ! -d "$here/$mod/mods/$mod" ]; then sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2; fi
+if [ -z "$mod" ] || [ ! -d "$here/$mod/mods/$mod" ]; then sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 2; fi
 shift
 layout=
 if [ "${1:-}" = --layout ]; then layout=${2:?--layout needs a name}; fi
@@ -34,17 +36,29 @@ if [ -n "$layout" ]; then
 import json, os, shutil, sys
 path, mod = sys.argv[1:]
 tree = json.load(open(path, encoding="utf-8"))
-def find(node):
-    if node.get("id") == "files": return node
-    return next((hit for child in node.get("children", []) if (hit := find(child))), None)
-block = find(tree)
-if not block: sys.exit(f'{path} has no block with the id "files". Put {{"mod": "{mod}"}} in a block yourself.')
-if block["content"].get("mod") == mod: sys.exit(0)
-block["content"]["mod"] = mod
+def nodes(node, parent=None):
+    yield node, parent
+    for child in node.get("children", []): yield from nodes(child, node)
+def by_id(name): return next(((n, p) for n, p in nodes(tree) if n.get("id") == name), (None, None))
+if any((n.get("content") or {}).get("mod") == mod for n, _ in nodes(tree)): sys.exit(0)
+if mod == "status-bar":
+    tabs, parent = by_id("tabs")
+    if not tabs or not parent: sys.exit(f'{path} has no block with the id "tabs". Put {{"mod": "{mod}"}} in a block yourself.')
+    if parent["type"] != "row":
+        row = {"id": "tabs-row", "type": "row", "resizable": False, "children": [tabs]}
+        if "size" in tabs: row["size"] = tabs.pop("size")
+        parent["children"][parent["children"].index(tabs)] = row
+        parent = row
+    # The bar sets its own width from here on.
+    parent["children"].append({"id": "status-bar", "type": "block", "size": {"px": 316}, "window_drag": True, "content": {"mod": mod}})
+else:
+    block, _ = by_id("files")
+    if not block: sys.exit(f'{path} has no block with the id "files". Put {{"mod": "{mod}"}} in a block yourself.')
+    block["content"]["mod"] = mod
 shutil.copyfile(path, path + ".bak")
 with open(path + ".tmp", "w", encoding="utf-8") as out: out.write(json.dumps(tree, indent=2, ensure_ascii=False) + "\n")
 os.replace(path + ".tmp", path)
 PY
-  echo "The Files panel of the layout \"$layout\" is now $mod"
+  echo "The layout \"$layout\" shows $mod"
 fi
 if command -v herdr-app >/dev/null 2>&1; then HERDR_APP_HOME="$app" herdr-app check "$app/mods/$mod"; fi
