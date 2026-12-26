@@ -2,34 +2,147 @@
 
 English | [简体中文](README.zh-CN.md)
 
-Mods for the [Herdr](https://herdr.dev) desktop app. One folder per mod.
+Mods for the [Herdr](https://herdr.dev) desktop app. One folder per mod; take only the ones you want.
 
 | Mod | What it does |
 | --- | --- |
-| [explorer](explorer/) | A better Files panel: a tree with Git marks, search, previews of pictures, PDF, Word, video, Markdown and code, and a right-click menu |
-| [status-bar](status-bar/) | Network speed, CPU, memory and battery in the tab row, colored only when something needs attention |
+| [explorer](#explorer) | A better Files panel: a tree with Git marks, search, previews and a right-click menu |
+| [status-bar](#status-bar) | Network speed, CPU, memory and battery in the tab row, colored only when something needs attention |
+| [auto-name](#auto-name) | Names spaces and tabs after what is going on in them |
 
-![explorer](explorer/preview.png)
+They are made for macOS. [How to install](#install)
 
-![status-bar](status-bar/preview.png)
+## explorer
+
+Takes the place of the Files panel. It shows the focused pane's folder and previews the file you click:
+pictures, PDF, Word, video, Markdown and code.
+
+![The Files panel: a file tree with Git marks, a photo previewed beside it, and the right-click menu open](explorer/preview.png)
+
+In a narrow panel the preview moves under the tree. From left to right: search and code, a PDF, Markdown.
+
+![Three narrow panels: search results above a code file, a PDF page, and a rendered Markdown file](explorer/panels.png)
+
+- **Open:** click a folder to unfold it, click a file to preview it, double-click a file to open it in its
+  default app. Unfolded folders are remembered per project folder.
+- **Git marks:** `M` is changed, `A` is new, a dot means changes inside the folder. Ignored files are dimmed.
+- **Search:** Up and Down select, Enter previews, Escape clears.
+- **Right-click:** open with the default app, reveal in Finder, preview in a new tab, open a terminal here, copy
+  the path or relative path, rename, move to Trash.
+- **Drag** a file onto a terminal to paste its path. Drag the line beside the preview to resize it.
+- **PDF, Word and video** show the first page or one frame. This relies on macOS's Quick Look.
+- **On another machine** the tree follows the pane there. Pictures, documents and videos are copied to this computer
+  for the preview, up to 40 MB each. Opening, Finder and Trash are left out.
+
+**Settings:** the language follows the system. To fix it, add `"lang": "en"` or `"zh"` to the `props` of the block
+with the id `files` in [your layout](#settings-and-going-back).
+
+**Go back:** set that block's `"mod"` to `"files"`.
+
+[How it's built](explorer/RECIPE.md)
+
+## status-bar
+
+Sits at the right end of the tab row and stays gray until a number needs attention.
+
+![The bar in the tab row, and enlarged in its three states: gray, yellow and red](status-bar/preview.png)
+
+| | Yellow | Red |
+| --- | --- | --- |
+| CPU | from 70% | from 90% |
+| Memory | macOS reports high memory pressure | macOS reports critical pressure |
+| Battery, when not plugged in | 20% or less | 10% or less |
+
+- **Updates** every 2 seconds, and reads nothing while the window is hidden or fully covered.
+- **Hover** over a number for details. Click it to open Activity Monitor (macOS).
+- **In a narrow window** the network speed goes first, then battery, then memory. Numbers with a warning stay longest.
+- **Always this computer:** the numbers don't change in a space on another machine.
+
+**Settings:** add `props` to the block with the id `status-bar` in [your layout](#settings-and-going-back), for example
+`"content": { "mod": "status-bar", "props": { "show": ["cpu", "mem"], "seconds": 5 } }`. All are optional:
+
+| Prop | What it sets |
+| --- | --- |
+| `show` | Which numbers to show, in the order you write them: `"net"`, `"cpu"`, `"mem"`, `"battery"` |
+| `seconds` | Time between updates, 1 to 60 |
+| `interface` | The network interface, such as `"en0"`; normally the one in use |
+| `lang` | Language of the hover details, `"en"` or `"zh"`; normally the system's |
+
+**Go back:** delete that block.
+
+[How it's built](status-bar/RECIPE.md)
+
+## auto-name
+
+Makes the sidebar and the tab row readable at a glance. Two spaces on one project become `shop-api-login` and
+`shop-api-search` instead of `shop-api` twice, and a tab that only says `node` becomes `server.js`. It has no
+interface of its own, and names you typed stay as they are.
+
+![The sidebar and tab row before and after: both shop-api spaces have their own name, and the tab shows a task instead of a command line](auto-name/preview.png)
+
+- **Spaces:** Haiku names them from the folder and the agents' tasks, and keeps a name that fits. It is asked again only
+  when a task changed, normally at most every 10 minutes, and never while the window is hidden or fully covered.
+- **Tabs:** Herdr already shows an agent's live title, so only the others get a name: a program is named after its
+  command, an agent whose title holds no task after the task it reports. When the program ends, Herdr's own name returns.
+- **Your names are yours:** it never changes a name you typed, nor one of its own that you changed. Clear a name to
+  hand it back.
+- **In the command palette,** under "Auto name": name everything now, pause or resume, take all its names back and pause.
+
+**Needs** [Claude Code](https://claude.com/claude-code), installed and logged in (the `claude` command). Each look uses
+a little of that account.
+
+**What the model gets to see:** names of spaces and tabs, folders, Git branches, machine names and agents' titles. For an
+agent without a title also the end of its screen, at most 1600 characters.
+
+**Settings:** add `props` to the block with the id `auto-name`, under `floating` in
+[your layout](#settings-and-going-back), for example
+`"content": { "mod": "auto-name", "props": { "instructions": "One word per space." } }`. All are optional:
+
+| Prop | What it sets |
+| --- | --- |
+| `instructions` | Your own naming rules, in plain words |
+| `spaces`, `tabs` | `false` leaves spaces or tabs alone |
+| `model` | `"haiku"`, or another name `claude --model` takes. `false` uses no model: only tabs are named, by rule |
+| `lines` | For an agent without a title, how many lines to read above its screen, normally 40. `0` never sends a screen |
+| `minutes`, `hold` | The least minutes between looks (10), and how long a given name stays (30) |
+| `max` | The longest space name in columns, normally 18; a Chinese character takes 2 |
+| `command` | Another model command: it reads the prompt on standard input and prints JSON |
+| `lang` | Language of the notifications, `"en"` or `"zh"`; normally the system's |
+
+**Go back:** take the names back in the command palette, then delete that block.
+
+[How it's built](auto-name/RECIPE.md)
 
 ## Install
 
-```sh
-git clone https://github.com/kadaliao/herdr-mods.git && cd herdr-mods
-./install.sh explorer                      # copy the mod
-./install.sh explorer --layout my-layout   # and use it as that layout's Files panel
-./install.sh status-bar --layout my-layout # put it at the right end of the tab row
-```
+1. Make your own copy of Herdr's layout, with the app open. Herdr restores the layouts it ships (`main`, `terminals`,
+   `win98`) on every start, so changes to those don't last. Skip this if you already have a layout of your own.
 
-Herdr restores its own layouts (`main`, `terminals`, `win98`) on every start, so make a copy first:
+   ```sh
+   herdr-app do layout.clone '{"name":"main","as":"my-layout"}'
+   ```
 
-```sh
-herdr-app do layout.clone '{"name":"main","as":"my-layout"}'
-```
+2. Get the mods:
 
-To go back, edit `~/.config/herdr-app/layouts/my-layout.json`: set the `files` block's `"mod"` to `"files"`,
-or delete the block with the id `status-bar`.
+   ```sh
+   git clone https://github.com/kadaliao/herdr-mods.git && cd herdr-mods
+   ```
+
+3. Install the ones you want:
+
+   ```sh
+   ./install.sh explorer --layout my-layout     # becomes the Files panel
+   ./install.sh status-bar --layout my-layout   # goes to the right end of the tab row
+   ./install.sh auto-name --layout my-layout    # runs in the background, takes no room
+   ```
+
+To update, run `git pull` and the same command again. Without `--layout` the script only copies the mod, and you put
+it in a layout yourself.
+
+### Settings and going back
+
+Both are edits to your layout, `~/.config/herdr-app/layouts/my-layout.json`. Each mod's section above says what to
+change. When the script changes a layout, it keeps the version before as `my-layout.json.bak`.
 
 ## Development
 
@@ -37,9 +150,10 @@ or delete the block with the id `status-bar`.
 node --import ./test/stubs/register.mjs --test test/*.test.mjs   # Node 22.15+
 herdr-app check explorer/mods/explorer
 herdr-app check status-bar/mods/status-bar
+herdr-app check auto-name/mods/auto-name
 ```
 
-The tests run the mod against stand-ins for Herdr's modules (`test/stubs/`), with real `sh`, `git` and,
+The tests run the mods against stand-ins for Herdr's modules (`test/stubs/`), with real `sh`, `git` and,
 on macOS, Quick Look.
 
 ## License
