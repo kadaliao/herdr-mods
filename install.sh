@@ -4,7 +4,8 @@
 #   ./install.sh explorer                   copy the mod
 #   ./install.sh explorer --layout <name>   and put it in that layout
 #
-# Where a mod goes: explorer becomes the Files panel, status-bar the right end of the tab row.
+# Where a mod goes: explorer becomes the Files panel, status-bar the right end of the tab row,
+# auto-name an invisible floating block.
 #
 # Writes only mods/<mod>/ in the app's folder and, with --layout, that layout's file (a copy is
 # kept beside it as <name>.json.bak). HERDR_APP_HOME picks another app folder.
@@ -40,7 +41,8 @@ def nodes(node, parent=None):
     yield node, parent
     for child in node.get("children", []): yield from nodes(child, node)
 def by_id(name): return next(((n, p) for n, p in nodes(tree) if n.get("id") == name), (None, None))
-if any((n.get("content") or {}).get("mod") == mod for n, _ in nodes(tree)): sys.exit(0)
+floating = [f for n, _ in nodes(tree) for f in n.get("floating", [])]
+if any((n.get("content") or {}).get("mod") == mod for n in floating + [n for n, _ in nodes(tree)]): sys.exit(0)
 if mod == "status-bar":
     tabs, parent = by_id("tabs")
     if not tabs or not parent: sys.exit(f'{path} has no block with the id "tabs". Put {{"mod": "{mod}"}} in a block yourself.')
@@ -51,6 +53,9 @@ if mod == "status-bar":
         parent = row
     # The bar sets its own width from here on.
     parent["children"].append({"id": "status-bar", "type": "block", "size": {"px": 316}, "window_drag": True, "content": {"mod": mod}})
+elif mod == "auto-name":
+    # Draws nothing: a floating block runs it without taking room.
+    tree.setdefault("floating", []).append({"id": mod, "content": {"mod": mod}, "edge": "bottom", "align": "end"})
 else:
     block, _ = by_id("files")
     if not block: sys.exit(f'{path} has no block with the id "files". Put {{"mod": "{mod}"}} in a block yourself.')

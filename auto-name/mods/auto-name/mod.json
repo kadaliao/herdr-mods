@@ -1,0 +1,9 @@
+{
+  "place": "none",
+  "title": "Auto name",
+  "palette": [
+    { "title": "Auto name: name everything now", "command": "auto-name.now", "words": "rename space tab title 自动命名 起名 改名" },
+    { "title": "Auto name: pause or resume", "command": "auto-name.pause", "words": "rename stop 自动命名 暂停 继续" },
+    { "title": "Auto name: take its names back and pause", "command": "auto-name.undo", "words": "rename reset clear 自动命名 撤销 还原" }
+  ]
+}
