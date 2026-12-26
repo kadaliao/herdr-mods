@@ -102,9 +102,10 @@ export function plan({ spaces, panes, terminals, state, now, home, options, forc
     };
     items.push(item);
     const whose = owner(s, state.given[s.id], now);
-    // Only an agent's task makes a space more than its folder, so only that is a reason to ask (again).
+    // Only an agent's task makes a space more than its folder, so only that is a reason to ask (again),
+    // unless the person has rules of their own: those are for the folder names too.
     const tasks = tabs.map(({ wish }, i) => wish.about ?? (wish.ask ? item.doing.find((d) => d.tab === tabs[i].tab.id)?.title : null)).filter(Boolean);
-    if (options.spaces && whose !== "theirs" && tasks.length) {
+    if (options.spaces && whose !== "theirs" && (tasks.length || String(options.instructions ?? "").trim())) {
       asks.push({ kind: "space", id: s.id, name: s.name, whose, folder: folders[0] ?? s.folder, fp: JSON.stringify([[...item.folders].sort(), tasks]) });
     }
     if (!options.tabs || !options.lines) continue;
@@ -144,7 +145,7 @@ export function prompt({ items, asks }, { max, instructions }, screens = {}) {
     tabs: doing.map(({ tab, ...d }) => ({ id: strip(tab), ask: asked.has(tab) || undefined, ...d, screen: screens[tab] })),
   }));
   const extra = String(instructions ?? "").trim();
-  return RULES.replace("{max}", () => String(max)).replace("{instructions}", () => (extra ? `\nAlso follow these rules from the person:\n${extra}\n` : "")) + JSON.stringify({ spaces });
+  return RULES.replace("{max}", () => String(max)).replace("{instructions}", () => (extra ? `\nThe person's own rules. They win over everything above: a current name that breaks them does not fit, however good it is otherwise.\n${extra}\n` : "")) + JSON.stringify({ spaces });
 }
 
 /** The names in the model's answer, by full id; it may come wrapped in prose or a fence. */

@@ -100,7 +100,7 @@ agent without a title also the end of its screen, at most 1600 characters.
 
 | Prop | What it sets |
 | --- | --- |
-| `instructions` | Your own naming rules, in plain words |
+| `instructions` | Your own naming rules, in plain words. With rules set, spaces without an agent are named too. To apply them at once, name everything now from the command palette |
 | `spaces`, `tabs` | `false` leaves spaces or tabs alone |
 | `model` | `"haiku"`, or another name `claude --model` takes. `false` uses no model: only tabs are named, by rule |
 | `lines` | For an agent without a title, how many lines to read above its screen, normally 40. `0` never sends a screen |

@@ -90,6 +90,16 @@ test('what the model is asked about', () => {
   assert.deepEqual(at({}, { options: { ...OPTIONS, lines: 0 } }).asks.filter((a) => a.kind === 'tab'), [], 'no screen, no question');
 });
 
+test('own rules are for spaces without an agent too, not for names typed by hand', () => {
+  const spaces = [space('s1', 'app', [tab('a')]), space('s2', 'mine', [tab('b')], { named: true })];
+  const panes = [pane('a', 't1', FISH), pane('b', 't2', FISH)];
+  const asked = (instructions, seen = {}) => plan({ spaces, panes, terminals: [], state: { given: {}, seen }, now: 1e7, home: '/home/me', options: { ...OPTIONS, instructions } }).asks;
+  assert.deepEqual(asked(''), []); assert.deepEqual(asked('  '), []);
+  const [ask, ...more] = asked('In Chinese.');
+  assert.equal(ask.id, 's1'); assert.deepEqual(more, []);
+  assert.deepEqual(asked('In Chinese.', { s1: { fp: ask.fp, at: 1 } }), [], 'once per folder');
+});
+
 test('the question and its answer', () => {
   const looked = plan({ spaces: [space('mm/s4', 'app', [tab('mm/d')], { machine: 'mm' })], panes: [pane('mm/d', 'mm/t4', AGY, 'agy')], terminals: [], state: { given: {}, seen: {} }, now: 1, home: '/home/me', options: OPTIONS });
   const text = prompt(looked, { max: 12, instructions: 'Use $& Chinese.' }, { 'mm/d': 'make a video' });
