@@ -104,10 +104,10 @@ export class FilePane {
   init(cx) {
     this.shown = new Preview();
     this.size = { width: 800, height: 600 };
-    const { path, on, lang } = props() ?? {};
+    const { path, on } = props() ?? {};
     if (!path || checking()) return;
     this.seen = shared("explorer.changed");
-    cx.spawn(async (cx) => { await pickLanguage(lang); cx.notify(); });
+    cx.spawn(async (cx) => { await pickLanguage(); cx.notify(); });
     this.shown.load(path, on ?? null, cx);
     if (!on) cx.spawn(async (cx) => {
       for (;;) {

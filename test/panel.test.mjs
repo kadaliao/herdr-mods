@@ -7,6 +7,7 @@ import { world } from 'herdr';
 import { find, text, walk } from './stubs/element.mjs';
 import Explorer from '../explorer/mods/explorer/main.js';
 import * as host from '../explorer/mods/explorer/host.js';
+import { w } from '../explorer/mods/explorer/text.js';
 
 const cx = { notify() {}, stop_propagation() {}, sleep: (ms) => new Promise((r) => setTimeout(r, Math.min(ms, 5))), spawn: (fn) => { fn(cx); }, timer: { every() {}, after() {} }, focus_handle: () => ({ focus() {} }), write_to_clipboard: (t) => { world.clip = t; } };
 const until = async (what, ok) => { for (let i = 0; i < 400; i++) { const v = await ok(); if (v) return v; await new Promise((r) => setTimeout(r, 25)); } assert.fail(`never happened: ${what}`); };
@@ -38,6 +39,23 @@ test('the tree: folders first, ignored faded, changes marked, folders open and a
   assert.match(text(row(v, 'src/a.js')), /M/);
   v.part.place = null;
   await until('reopened as it was', () => row(v, 'src/a.js'));
+});
+
+test('a fixed language: the search box stays the one on screen, and a preview tab keeps the language', async () => {
+  const later = [], own = { ...cx, spawn: (fn) => { fn(own); }, timer: { every() {}, after: (_ms, fn) => later.push(fn) } };
+  const v = new Explorer(); v.init({}, own); const first = v.part.input; let released = 0; first.release = () => { released++; };
+  await until('git marks', () => v.part.place.git);
+  assert.equal(v.part.input, first); assert.equal(w('rename'), 'Rename…');
+  const props = world.props;
+  world.props = { part: 'file', path: path.join(repo, 'README.md') };
+  const tab = new Explorer(); tab.init({}, cx); await new Promise((r) => setTimeout(r, 150)); tab.close();
+  assert.equal(w('rename'), 'Rename…');
+  world.props = { ...props, lang: 'zh' };
+  const zh = new Explorer(); zh.init({}, own); assert.equal(zh.part.input.options?.placeholder ?? '搜索文件', '搜索文件'); assert.notEqual(w('rename'), 'Rename…');
+  // Another language found later: the old box is let go only after a redraw.
+  zh.part.placeholder = 'Search files'; const old = zh.part.input; old.release = () => { released++; }; zh.part.makeInput(own);
+  assert.notEqual(zh.part.input, old); assert.equal(released, 0); later.forEach((fn) => fn()); assert.equal(released, 1);
+  world.props = props; host.fixLanguage('en');
 });
 
 test('previews: code, Markdown, a picture, a binary, a file that went away', async () => {

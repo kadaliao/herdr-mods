@@ -3,7 +3,7 @@ import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar, v_virtual_list, VirtualListScrollHandle } from "gpui-base";
 import { theme, settings, props, window, shared, watchFolder, nextCommand, checking } from "herdr";
 import { basename, dirname, join, fileIcon, search } from "./lib.js";
-import { location, list, status, allFiles, pickLanguage, cleanCache, openFile, short } from "./host.js";
+import { location, list, status, allFiles, fixLanguage, pickLanguage, cleanCache, openFile, short } from "./host.js";
 import { Preview, icon, iconButton } from "./preview.js";
 import { openMenu } from "./menu.js";
 import { w } from "./text.js";
@@ -25,10 +25,11 @@ export class Panel {
     this.selected = null; this.query = ""; this.hits = null; this.pressed = { key: null, at: 0 };
     this.scroll = VirtualListScrollHandle.new();
     this.handle = cx.focus_handle();
+    fixLanguage(props()?.lang);
     this.makeInput();
     if (checking()) return;
     this.seen = shared("explorer.changed");
-    cx.spawn(async (cx) => { await pickLanguage(props()?.lang); if (!this.typing && !this.query) this.makeInput(); cx.notify(); await cleanCache(); });
+    cx.spawn(async (cx) => { await pickLanguage(); if (!this.typing && !this.query) this.makeInput(cx); cx.notify(); await cleanCache(); });
     cx.timer.every(1000, (cx) => this.tick(cx));
     cx.spawn(async (cx) => {
       for (;;) {
@@ -44,10 +45,14 @@ export class Panel {
 
   close() { this.place?.watch?.cancel(); }
 
-  /** Made again once the language is known: a placeholder can't be changed. */
-  makeInput() {
-    this.input?.release();
-    this.input = InputState.new({ placeholder: w("search") });
+  /** Made again when the language turns out to be another: a placeholder can't be changed. */
+  makeInput(cx) {
+    const old = this.input, placeholder = w("search");
+    if (old && this.placeholder === placeholder) return;
+    // What is on screen still uses the old one until the next redraw.
+    if (old) cx.timer.after(1000, () => old.release());
+    this.placeholder = placeholder;
+    this.input = InputState.new({ placeholder });
     this.input.on("change", (_e, cx) => this.find(cx));
     this.input.on("submit", (_e, cx) => { if (this.selected) this.activate(this.selected, cx); });
     this.input.on("focus", (_e, cx) => { this.typing = true; cx.notify(); });

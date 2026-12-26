@@ -8,11 +8,14 @@ const CACHE = ".explorer"; // in the app's folder: image() reads nothing outside
 const sh = (script, args, options = {}) => exec("sh", ["-c", script, "explorer", ...args], options);
 const mac = () => window()?.platform === "macos";
 
-/** Chinese when it's one of the person's languages. `lang` in the block's props overrides it. */
-export async function pickLanguage(wanted) {
-  if (wanted) return setLanguage(wanted);
+/** `lang` in the panel's props. Previews and menus, which share the words, follow it. */
+let fixed = null;
+export function fixLanguage(lang) { fixed = lang || null; if (fixed) setLanguage(fixed); }
+/** Otherwise Chinese when it's one of the person's languages. */
+export async function pickLanguage() {
+  if (fixed) return;
   const r = await sh('defaults read -g AppleLanguages 2>/dev/null || printf %s "$LANG"', []).catch(() => null);
-  setLanguage(/\bzh/.test(r?.stdout ?? "") ? "zh" : "en");
+  if (!fixed) setLanguage(/\bzh/.test(r?.stdout ?? "") ? "zh" : "en");
 }
 
 /** The folder the focused pane is in, on its machine. Null while a mod pane (a preview) is focused. */
