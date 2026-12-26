@@ -1,7 +1,7 @@
 // Names spaces and tabs after what goes on in them. Draws nothing: it lives in an empty floating block.
 // Block props: spaces, tabs (false: leave them alone), model ("haiku", another name for `claude --model`,
 // or false for none), command (any argv that reads the prompt and prints the answer), minutes (between
-// looks), hold (minutes a given name stays), max (columns), lines (of screen the model may see),
+// looks), hold (minutes a given name stays in one project), max (columns), lines (of screen the model may see),
 // instructions (your own naming rules), lang.
 import { View, div } from "gpui-kit";
 import * as fs from "fs/promises";
@@ -9,11 +9,13 @@ import { appHome, checking, exec, hc, home, machines, nextCommand, notify, panes
 import { answer, owner, plan, prompt, tabWish, verdict, words } from "./lib.js";
 import { say, setLanguage } from "./text.js";
 
-const KEY = "auto-name"; // { given: {id: {name, was, at}}, seen: {id: {fp, at}}, asked, paused }
+// { given: {id: {name, was, at, loose}}, seen: {id: {fp, at, git}}, asked, paused }
+// loose: the name is from another project and nothing better came yet, so `hold` no longer keeps it.
+const KEY = "auto-name";
 const TICK = 5000;
 const SETTLE = 10000; // a tab's wish holds this long before it becomes its name
 const QUIET = 30000; // the same for what the model is asked about
-const SOON = 60000; // the least time between two questions, for something new
+const SOON = 60000; // the least time between two questions, for a new space or another project in it
 const DAY = 86400000;
 // No tools, no MCP servers, no settings (so no hooks), no saved session. The CLAUDE* variables would make it
 // think it runs inside another session.
@@ -82,7 +84,7 @@ export default class AutoName extends View {
     const ripe = asks.filter((a) => this.steady(`? ${a.id}`, a.fp, now) >= QUIET);
     // Nobody reads the names of a window they can't see, so nothing is asked then.
     if (!ripe.length || window()?.visible === false) return;
-    const waited = now - (state.asked ?? 0), fresh = ripe.some((a) => !state.seen[a.id]);
+    const waited = now - (state.asked ?? 0), fresh = ripe.some((a) => a.moved || !state.seen[a.id]);
     // After failures it asks less and less often, down to every few hours.
     if (waited >= (this.failures ? options.minutes * 2 ** Math.min(5, this.failures) : fresh ? SOON : options.minutes)) cx.spawn((cx) => this.ask(cx));
   }
@@ -163,11 +165,15 @@ export default class AutoName extends View {
       const space = live.find((s) => (a.kind === "space" ? s.id === a.id : s.tabs.some((t) => t.id === a.id)));
       const item = a.kind === "space" ? space : space?.tabs.find((t) => t.id === a.id);
       if (!item) continue;
-      seen[a.id] = { fp: a.fp, at: now };
+      seen[a.id] = { fp: a.fp, at: now, git: a.git };
       if (owner(item, state.given[a.id], now, a.program) === "theirs" || (a.kind === "space" && item.name !== a.name)) continue;
       const taken = new Set(this.spaces().filter((s) => s.machine === space.machine && s.id !== a.id).map((s) => (this.state.given[s.id]?.name ?? s.name).toLowerCase()));
       const name = verdict(a, names[a.id], taken, options.max);
-      if (name === null) continue;
+      if (name === null) {
+        const given = this.state.given;
+        if (a.moved && given[a.id]) { given[a.id] = { ...given[a.id], loose: true }; this.save({ given }); }
+        continue;
+      }
       const before = a.kind === "tab" && !item.named ? a.program : item.name;
       if (this.rename(a.kind, item, name, now)) changes.push(`${before} → ${name || say("own")}`);
     }

@@ -22,6 +22,8 @@ Gives spaces and tabs names from what goes on in them: two spaces on one project
   back to Herdr's own name.
 - Spaces are asked about when an agent's task or folder changed: a new one after 30 seconds, others at most every
   10 minutes, and a given name stays at least 30 minutes. Nothing is asked while the window is hidden or covered.
+- A space that goes to another project waits for neither: 30 seconds there, at most one question a minute. Moving
+  between a project and its subfolders is no other project; from a plain folder into a Git repository is.
 - **Name everything now** asks at once and lists what changed. **Pause or resume** stops and starts it. **Take its
   names back and pause** gives every name it gave back to Herdr.
 - If the model can't be reached, one notification says why, and it tries again less and less often.
@@ -54,6 +56,7 @@ Gives spaces and tabs names from what goes on in them: two spaces on one project
 - When the answer is the folder's own name, rename to `""`: then Herdr shows it and it follows the folder.
 - Command lines hold passwords. Stop at the first option, drop `NAME=value`, keep only the host of an address.
 - `exec` has no stdin, and arguments show in `ps`: the prompt goes through a file in a folder only you can read.
+- When the model has no name for a space that changed projects, stop holding the old one: it is from the project before.
 - Look at the spaces again when the answer arrives: names may have changed meanwhile.
 - Tested on macOS; not on Linux or Windows (it needs `sh`).
 
@@ -62,5 +65,6 @@ Gives spaces and tabs names from what goes on in them: two spaces on one project
 - `herdr-app check mods/auto-name` passes.
 - Two spaces on one folder, each with a Claude Code task, get different names within a minute or two.
 - `node server.js` in a tab names it `server.js` after 10 to 15 seconds; Ctrl-C gives the tab back.
+- `cd` to another project in a space it named: the name follows within a minute or two.
 - Rename a space by hand, then "Name everything now": it keeps your name.
 - "Take its names back and pause" leaves only the names you typed.

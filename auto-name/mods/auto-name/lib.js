@@ -82,8 +82,18 @@ export function tabWish(tab, panes, terminals) {
 
 const tilde = (path, home) => (home && (path === home || path.startsWith(`${home}/`)) ? `~${path.slice(home.length)}` : path);
 const strip = (id) => id.replace(/^.*\//, "");
+const holds = (outer, inner) => inner === outer || inner.startsWith(`${outer}/`);
 
-// Everything the model may see, and which of it it's asked about. `state`: { given, seen }.
+// Whether a space went to another project since its last look: none of its folders is still there, holds one
+// of those or lies in one. Entering a repository from a plain folder ("~/work" to "~/work/shop") counts too.
+export function moved(seen, folders, git) {
+  const before = seen ? JSON.parse(seen.fp)[0] : [];
+  if (!before.length || !folders.length || folders.some((f) => before.includes(f))) return false;
+  return (git && seen.git === false) || !folders.some((f) => before.some((b) => holds(b, f) || holds(f, b)));
+}
+
+// Everything the model may see, and which of it it's asked about. `state`: { given, seen }. A name given for
+// another project isn't held: it is wrong now, not merely old.
 export function plan({ spaces, panes, terminals, state, now, home, options, force = false }) {
   const byAddress = new Map(terminals.map((t) => [t.address, t]));
   const items = [], asks = [];
@@ -106,14 +116,16 @@ export function plan({ spaces, panes, terminals, state, now, home, options, forc
     // unless the person has rules of their own: those are for the folder names too.
     const tasks = tabs.map(({ wish }, i) => wish.about ?? (wish.ask ? item.doing.find((d) => d.tab === tabs[i].tab.id)?.title : null)).filter(Boolean);
     if (options.spaces && whose !== "theirs" && (tasks.length || String(options.instructions ?? "").trim())) {
-      asks.push({ kind: "space", id: s.id, name: s.name, whose, folder: folders[0] ?? s.folder, fp: JSON.stringify([[...item.folders].sort(), tasks]) });
+      const git = here.some((p) => p.branch);
+      asks.push({ kind: "space", id: s.id, name: s.name, whose, folder: folders[0] ?? s.folder, git, moved: moved(state.seen[s.id], item.folders, git), fp: JSON.stringify([[...item.folders].sort(), tasks]) });
     }
     if (!options.tabs || !options.lines) continue;
     for (const { tab, wish, whose } of tabs) {
       if (wish.ask && whose !== "theirs") asks.push({ kind: "tab", id: tab.id, name: whose === "ours" ? tab.name : null, whose, program: wish.program, terminal: wish.terminal, fp: JSON.stringify([wish.terminal, wish.turn]) });
     }
   }
-  const due = asks.filter((a) => force || (state.seen[a.id]?.fp !== a.fp && !(a.whose === "ours" && now - state.given[a.id].at < options.hold)));
+  const held = (a) => a.whose === "ours" && !a.moved && !state.given[a.id].loose && now - state.given[a.id].at < options.hold;
+  const due = asks.filter((a) => force || (state.seen[a.id]?.fp !== a.fp && !held(a)));
   return { items, asks: due };
 }
 

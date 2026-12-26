@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { world } from 'herdr';
 import AutoName, { settings } from '../auto-name/mods/auto-name/main.js';
-import { answer, clean, command, cut, label, owner, plan, prompt, tabWish, telling, verdict, width, words } from '../auto-name/mods/auto-name/lib.js';
+import { answer, clean, command, cut, label, moved, owner, plan, prompt, tabWish, telling, verdict, width, words } from '../auto-name/mods/auto-name/lib.js';
 import { setLanguage } from '../auto-name/mods/auto-name/text.js';
 
 const CLAUDE = { key: 'claude', name: 'Claude Code', agent: true, shell: false }, AGY = { key: 'antigravity', name: 'Antigravity', agent: true, shell: false };
@@ -90,6 +90,17 @@ test('what the model is asked about', () => {
   assert.deepEqual(at({}, { options: { ...OPTIONS, lines: 0 } }).asks.filter((a) => a.kind === 'tab'), [], 'no screen, no question');
 });
 
+test('another project is not a subfolder', () => {
+  const from = (folders, git) => ({ fp: JSON.stringify([folders, ['Fix login']]), at: 1, git });
+  assert.equal(moved(from(['~/w/salon'], true), ['~/w/herdr-mods'], true), true);
+  assert.equal(moved(from(['~/w/shop'], true), ['~/w/shop-api'], true), true, 'a longer name is no subfolder');
+  assert.equal(moved(from(['~/w/shop'], true), ['~/w/shop/api'], true), false); assert.equal(moved(from(['~/w/shop/api'], true), ['~/w/shop'], true), false);
+  assert.equal(moved(from(['~/w/shop', '~/w/docs'], true), ['~/w/docs', '~/w/blog'], true), false, 'one folder stayed');
+  assert.equal(moved(from(['~/w'], false), ['~/w/shop'], true), true, 'into a repository'); assert.equal(moved(from(['~/w'], false), ['~/w/notes'], false), false);
+  assert.equal(moved(from(['~/w']), ['~/w/shop'], true), false, 'a record from before git was kept'); assert.equal(moved(from(['~/w/shop'], false), ['~/w/shop'], true), false, 'git init');
+  assert.equal(moved(undefined, ['~/w/shop'], true), false); assert.equal(moved(from([], false), ['~/w/shop'], true), false); assert.equal(moved(from(['~/w/shop'], true), [], false), false);
+});
+
 test('own rules are for spaces without an agent too, not for names typed by hand', () => {
   const spaces = [space('s1', 'app', [tab('a')]), space('s2', 'mine', [tab('b')], { named: true })];
   const panes = [pane('a', 't1', FISH), pane('b', 't2', FISH)];
@@ -158,6 +169,25 @@ test('by itself: waits for a name to settle, asks once, leaves typed names alone
   world.panes[0].title = '✳ Add payments'; world.terminals[1].report.title = 'Publish it';
   for (let i = 0; i < 30; i++) await tick(60000);
   assert.deepEqual(names(), ['Login!', '1', 'mine', 'film']); assert.equal(world.runs.length, runs);
+});
+
+test('another project: the name follows soon, a new task in the same one waits', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1e9 });
+  const { mod, dir } = stage('cat "$ANSWER"'); process.env.ANSWER = path.join(dir, 'answer');
+  const says = (name) => fs.writeFileSync(process.env.ANSWER, JSON.stringify({ names: { s1: name } }));
+  const go = (cwd, title) => { world.panes[0] = { ...pane('a', 't1', CLAUDE, title, cwd), branch: 'main' }; };
+  let calls = 0, job = null; const cx = { spawn: (f) => { calls++; job = f(cx); } };
+  const wait = async (seconds) => { for (let i = 0; i < seconds; i += 5) { t.mock.timers.tick(5000); job = null; mod.tick(cx); await job; } };
+  says('salon-login'); go('/home/me/salon', '✳ Fix login'); await wait(120); assert.equal(names()[0], 'salon-login'); assert.equal(calls, 1);
+  says('salon-pay'); go('/home/me/salon/api', '✳ Add payments'); await wait(20 * 60); assert.equal(names()[0], 'salon-login'); assert.equal(calls, 1, 'the same project: held');
+  says('mods'); go('/home/me/herdr-mods', '✳ Rename'); await wait(20); assert.equal(calls, 1, 'not while it may be passing through');
+  await wait(20); assert.equal(names()[0], 'mods'); assert.equal(calls, 2);
+  await wait(20 * 60); assert.equal(calls, 2, 'once');
+  // No name for the next project yet: the old one isn't held, so the task there gets its chance after 10 minutes.
+  says(null); go('/home/me/blog', '✳ Look around'); await wait(40); assert.equal(names()[0], 'mods'); assert.equal(calls, 3);
+  says('blog-rss'); go('/home/me/blog', '✳ Add a feed'); await wait(9 * 60); assert.equal(calls, 3); await wait(2 * 60); assert.equal(names()[0], 'blog-rss');
+  // A name the person typed stays, wherever the space goes.
+  world.spaces[0].name = 'Mine'; says('other'); go('/home/me/other', '✳ Try'); await wait(60 * 60); assert.equal(names()[0], 'Mine'); assert.equal(calls, 4);
 });
 
 test('a program ends, its tab goes back to Herdr; pause and a hidden window stop things', async (t) => {
