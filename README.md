@@ -132,7 +132,10 @@ Shows the keyboard shortcut at the moment you could use it, then gets out of the
 - **In the command palette,** under "Key hints": pause or resume.
 
 Hints on buttons know Herdr's own sidebar, tab row and pane header. If an update of Herdr changes one of these, its buttons
-get no hints until this mod is updated; the ones after a click keep working.
+get no hints until this mod is updated; the ones after a click keep working. Made with Herdr 0.1.21.
+
+**What it runs:** `hc`, Herdr's own command line, to see how a tab is split, and `defaults` for the system's language.
+It sends nothing.
 
 **Settings:** add `props` to the block with the id `key-hints`, under `floating` in
 [your layout](#settings-and-going-back), for example
@@ -154,7 +157,7 @@ Nothing to download yourself. Send this line to your coding agent, such as Claud
 the name at the end:
 
 ```
-Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/kadaliao/herdr-mods/tree/main/key-hints
+Read ~/.config/herdr-app/AGENTS.md, then add this mod to my layout: https://github.com/kadaliao/herdr-mods/tree/main/key-hints
 ```
 
 The agent reads the files, tells you what the mod runs, and puts it in your layout. To update, ask it to update the mod

@@ -28,21 +28,28 @@ it is done. It reads the keys you have set, comes seldom, and goes by itself.
 
 - One mod, `mods/key-hints`, `"place": "none"`, with a `palette` entry for `key-hints.pause`.
 - In a layout, at the root: `"floating": [{ "id": "key-hints", "content": { "mod": "key-hints" }, "edge": "bottom",
-  "align": "end" }]`. The block is 0 × 0; a hint is `openOverlay({ kind: "window", frame: "none", at })`.
+  "align": "end" }]`. Without this nothing runs. It has to be a layout of the person's own: Herdr restores `main`,
+  `terminals` and `win98` on every start, so clone one of those first (`layout.clone`).
+- The block is 0 × 0 and shows no frame. A hint is `openOverlay({ kind: "window", frame: "none", at })`.
 - Block props, all optional: `hover` (`false`: none on buttons), `times` (5 reminders per shortcut, `0` for none),
   `lang` (`"zh"` or `"en"`).
 - `herdr`: `keys`, `layout`, `layoutOptions`, `spaces`, `panes`, `terminals`, `shared`, `settings`, `window`,
   `openOverlay`, `closeOverlay`, `nextCommand`, `notify`, `readTextFile`, `exec`.
 - `lib.js` has the keys and the reminders, `spots.js` the geometry. Both are plain functions, tested without the app.
-- **Runs** `hc connect` for one `doc.get` when the panes of the shown tab change: only the core's document says how a
-  tab is split. On a remote machine it runs there. Nothing leaves your computers.
-- **Keeps** how often each hint was shown and each shortcut used, in the mod's `localStorage`.
+- **Runs** `defaults read -g AppleLanguages` once, for the language. In a tab with several panes also `hc connect` for
+  one `doc.get`, when the panes change and after dragging: only the core's document says how a tab is split. For a space
+  on a remote machine it runs there.
+- **Reads** `main.js` of Herdr's `sheet-side`, `sheet-tabs` and `sheet-pane` (see below). **Sends** nothing.
+- **Keeps** how often each hint was shown and each shortcut used, and whether it is paused, in the mod's `localStorage`.
+  That belongs to the mod with its props, so changing a prop starts it over.
+- To remove it, delete the block and `mods/key-hints`.
 
 ## Watch out
 
 - A mod can't ask where another mod's buttons are. `spots.js` works it out from the layout tree and the sizes in
   `sheet-side`, `sheet-tabs` and `sheet-pane`. It compares the lines it relies on (`RELIES`) with the installed files.
-  When an update of Herdr changes one, that mod's buttons get no hints until the sizes here are checked again.
+  When an update of Herdr changes one, that mod's buttons get no hints until the sizes here are checked again. The sizes
+  are those of Herdr 0.1.21.
 - Nothing says whether a command came from a key or the mouse. A change within 0.4 seconds of a click counts as the click's,
   any other as the keyboard's. So a command from `herdr-app do` counts as a use of the keyboard.
 - A press already moves the focus to another pane. Wait for the release before deciding what the click did.
@@ -54,7 +61,9 @@ it is done. It reads the keys you have set, comes seldom, and goes by itself.
 ## Done when
 
 - `herdr-app check mods/key-hints` passes.
-- Rest on the sidebar button, `+`, `×` and the four buttons of a pane: each shows its keys, clear of the tooltip.
+- The rest takes a mouse, so ask the person to try it.
+- Rest on the sidebar button, `+`, `×` and the buttons of a pane: each shows its keys, clear of the tooltip. The zoom
+  button has a hint only when there is more than one pane.
 - The same with two and three panes, a hidden sidebar and a larger zoom.
 - Click another space, another tab, another pane: one hint each, gone after three seconds, and typing still goes to the terminal.
 - Click the same again: nothing for ten minutes.

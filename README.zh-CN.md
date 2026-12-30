@@ -116,7 +116,9 @@
 - **不挡事**：提示不会抢键盘，鼠标一碰到就消失。
 - **命令面板**里搜“快捷键”：暂停或继续。
 
-按钮上的提示只认识 Herdr 自带的侧栏、标签栏和分屏标题栏。Herdr 更新后如果改了其中一处，那一处的按钮就先不提示，等这个 mod 更新；点过以后的提示不受影响。
+按钮上的提示只认识 Herdr 自带的侧栏、标签栏和分屏标题栏。Herdr 更新后如果改了其中一处，那一处的按钮就先不提示，等这个 mod 更新；点过以后的提示不受影响。目前按 Herdr 0.1.21 制作。
+
+**会运行什么**：Herdr 自带的命令行 `hc`，用来看标签页怎么分的屏；`defaults`，用来看系统语言。不会向外发送任何内容。
 
 **设置**：在[你的布局](#设置和还原)里找到 `floating` 下 id 是 `key-hints` 的那一块，加上 `props`，例如
 `"content": { "mod": "key-hints", "props": { "times": 2 } }`。以下几项都可以不写：
@@ -136,7 +138,7 @@
 不用自己下载。把这一行发给你的编程 agent（Claude Code、Codex 等），想装别的 mod 就换掉最后的名字：
 
 ```
-Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/kadaliao/herdr-mods/tree/main/key-hints
+Read ~/.config/herdr-app/AGENTS.md, then add this mod to my layout: https://github.com/kadaliao/herdr-mods/tree/main/key-hints
 ```
 
 agent 会读完文件，告诉你这个 mod 会运行什么，再把它放进你的布局。要更新，就让它从同一个地址更新这个 mod。
