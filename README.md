@@ -150,6 +150,18 @@ get no hints until this mod is updated; the ones after a click keep working.
 
 ## Install
 
+Nothing to download yourself. Send this line to your coding agent, such as Claude Code or Codex. For another mod, change
+the name at the end:
+
+```
+Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/kadaliao/herdr-mods/tree/main/key-hints
+```
+
+The agent reads the files, tells you what the mod runs, and puts it in your layout. To update, ask it to update the mod
+from the same address. You can also pick these mods in [Herdr's gallery](https://herdr.dev/gallery/?type=mods).
+
+### Without an agent
+
 1. Make your own copy of Herdr's layout, with the app open. Herdr restores the layouts it ships (`main`, `terminals`,
    `win98`) on every start, so changes to those don't last. Skip this if you already have a layout of your own.
 

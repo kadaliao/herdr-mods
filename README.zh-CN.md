@@ -133,6 +133,17 @@
 
 ## 安装
 
+不用自己下载。把这一行发给你的编程 agent（Claude Code、Codex 等），想装别的 mod 就换掉最后的名字：
+
+```
+Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/kadaliao/herdr-mods/tree/main/key-hints
+```
+
+agent 会读完文件，告诉你这个 mod 会运行什么，再把它放进你的布局。要更新，就让它从同一个地址更新这个 mod。
+也可以在 [Herdr 的画廊](https://herdr.dev/gallery/?type=mods)里挑。
+
+### 不用 agent，自己装
+
 1. 打开 Herdr，复制一份自带的布局。Herdr 每次启动都会还原自带的布局（`main`、`terminals`、`win98`），直接改它们留不住。已经有自己的布局就跳过这一步。
 
    ```sh
