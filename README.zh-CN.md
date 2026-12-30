@@ -9,6 +9,7 @@
 | [explorer](#explorer) | 更好用的 Files 面板：带 Git 标记的目录树、搜索、预览和右键菜单 |
 | [status-bar](#status-bar) | 在标签栏显示网速、CPU、内存和电量，需要留意时才变色 |
 | [auto-name](#auto-name) | 按正在做的事，给空间和标签页起名 |
+| [key-hints](#key-hints) | 提示快捷键：刚用鼠标做的操作，或者鼠标停着的按钮 |
 
 适用于 macOS。[安装方法](#安装)
 
@@ -102,6 +103,34 @@
 
 [实现说明（英文）](auto-name/RECIPE.md)
 
+## key-hints
+
+在用得上的那一刻提示快捷键，看完就走，不打扰。
+
+![四处提示：加号按钮旁、分屏按钮旁、点过的标签页下方、点过的空间那一行](key-hints/preview.zh-CN.png)
+
+- **停在按钮上**：半秒后，旁边出现它的快捷键。支持侧栏开关、新建空间、设置、新建和关闭标签页，以及分屏的拆分、放大和关闭。
+- **点过以后**：这个操作如果有快捷键，会提示 3 秒。切换空间、标签页、分屏和 agent 也会提示。
+- **不唠叨**：每个快捷键最多提醒 5 次，间隔越来越长（10、20、40、80 分钟）。切换、放大分屏、开关侧栏和面板的快捷键，自己用过 3 次就不再提醒。
+- **跟着你的设置**：显示的是你当前设的键，没有快捷键的操作不提示。
+- **不挡事**：提示不会抢键盘，鼠标一碰到就消失。
+- **命令面板**里搜“快捷键”：暂停或继续。
+
+按钮上的提示只认识 Herdr 自带的侧栏、标签栏和分屏标题栏。Herdr 更新后如果改了其中一处，那一处的按钮就先不提示，等这个 mod 更新；点过以后的提示不受影响。
+
+**设置**：在[你的布局](#设置和还原)里找到 `floating` 下 id 是 `key-hints` 的那一块，加上 `props`，例如
+`"content": { "mod": "key-hints", "props": { "times": 2 } }`。以下几项都可以不写：
+
+| 设置 | 作用 |
+| --- | --- |
+| `hover` | 设为 `false`，停在按钮上时不提示 |
+| `times` | 点过以后，每个快捷键最多提醒几次，默认 5；`0` 表示不提醒 |
+| `lang` | 提示的语言，`"zh"` 或 `"en"`；默认跟随系统 |
+
+**还原**：删掉这一块。
+
+[实现说明（英文）](key-hints/RECIPE.md)
+
 ## 安装
 
 1. 打开 Herdr，复制一份自带的布局。Herdr 每次启动都会还原自带的布局（`main`、`terminals`、`win98`），直接改它们留不住。已经有自己的布局就跳过这一步。
@@ -122,6 +151,7 @@
    ./install.sh explorer --layout my-layout     # 替换 Files 面板
    ./install.sh status-bar --layout my-layout   # 放到标签栏最右端
    ./install.sh auto-name --layout my-layout    # 在后台运行，不占位置
+   ./install.sh key-hints --layout my-layout    # 同样不占位置
    ```
 
 更新时先 `git pull`，再运行一次同样的命令。不加 `--layout` 就只复制 mod，需要自己把它放进布局。
@@ -137,6 +167,7 @@ node --import ./test/stubs/register.mjs --test test/*.test.mjs   # 需要 Node 2
 herdr-app check explorer/mods/explorer
 herdr-app check status-bar/mods/status-bar
 herdr-app check auto-name/mods/auto-name
+herdr-app check key-hints/mods/key-hints
 ```
 
 测试用 `test/stubs/` 里的替身代替 Herdr 的模块，`sh`、`git` 和 macOS 上的 Quick Look 用的是真的。

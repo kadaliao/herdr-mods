@@ -1,0 +1,7 @@
+{
+  "place": "none",
+  "title": "Key hints",
+  "palette": [
+    { "title": "Key hints: pause or resume", "command": "key-hints.pause", "words": "shortcut keyboard keybind 快捷键 提示 提醒 暂停 继续" }
+  ]
+}

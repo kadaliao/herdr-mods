@@ -5,7 +5,7 @@
 #   ./install.sh explorer --layout <name>   and put it in that layout
 #
 # Where a mod goes: explorer becomes the Files panel, status-bar the right end of the tab row,
-# auto-name an invisible floating block.
+# auto-name and key-hints an invisible floating block.
 #
 # Writes only mods/<mod>/ in the app's folder and, with --layout, that layout's file (a copy is
 # kept beside it as <name>.json.bak). HERDR_APP_HOME picks another app folder.
@@ -53,8 +53,8 @@ if mod == "status-bar":
         parent = row
     # The bar sets its own width from here on.
     parent["children"].append({"id": "status-bar", "type": "block", "size": {"px": 316}, "window_drag": True, "content": {"mod": mod}})
-elif mod == "auto-name":
-    # Draws nothing: a floating block runs it without taking room.
+elif mod in ("auto-name", "key-hints"):
+    # Draws nothing where it sits: a floating block runs it without taking room.
     tree.setdefault("floating", []).append({"id": mod, "content": {"mod": mod}, "edge": "bottom", "align": "end"})
 else:
     block, _ = by_id("files")

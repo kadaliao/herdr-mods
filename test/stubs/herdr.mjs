@@ -19,6 +19,9 @@ export const props = () => world.props;
 export const window = () => ({ visible: world.visible ?? true, active: true, platform: process.platform === 'darwin' ? 'macos' : 'linux' });
 export const theme = () => new Proxy({}, { get: (_t, name) => String(name) });
 export const layout = () => world.layout ?? null;
+export const layoutOptions = () => world.options ?? {};
+export const keys = () => world.keys ?? [];
+export const readTextFile = async (file) => (world.files ?? {})[file] ?? null;
 export const settings = () => ({ zoom: 1, font_family: 'Mono', font_size: 14 });
 export const spaces = () => world.spaces ?? [{ id: 's1', active: true, machine: world.on, folder: world.cwd }];
 export const focused = () => ({ space: 's1', pane: 'p1', terminal: 't1', cwd: world.cwd });
@@ -28,7 +31,7 @@ export const hc = async () => ({ code: 0, stdout: world.screen ?? '', stderr: ''
 export const panes = () => world.panes ?? [{ pane: 'p1', terminal: 't1', cwd: world.cwd }];
 export const run = (name, args) => { world.runs.push({ name, args }); world.onRun?.(name, args); };
 export const notify = (n) => { world.notices.push(n); };
-export const openOverlay = (spec) => { world.overlays.push(spec); return 'o1'; };
+export const openOverlay = (spec) => { world.overlays.push(spec); return `o${world.overlays.length}`; };
 export const closeOverlay = (id) => { world.closed.push(id); };
 export const shared = (key) => world.shared[key];
 export const setShared = (key, value) => { world.shared[key] = value; };

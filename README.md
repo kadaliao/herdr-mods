@@ -9,6 +9,7 @@ Mods for the [Herdr](https://herdr.dev) desktop app. One folder per mod; take on
 | [explorer](#explorer) | A better Files panel: a tree with Git marks, search, previews and a right-click menu |
 | [status-bar](#status-bar) | Network speed, CPU, memory and battery in the tab row, colored only when something needs attention |
 | [auto-name](#auto-name) | Names spaces and tabs after what is going on in them |
+| [key-hints](#key-hints) | Shows the shortcut for what you just did with the mouse, or for the button you rest on |
 
 They are made for macOS. [How to install](#install)
 
@@ -114,6 +115,39 @@ agent without a title also the end of its screen, at most 1600 characters.
 
 [How it's built](auto-name/RECIPE.md)
 
+## key-hints
+
+Shows the keyboard shortcut at the moment you could use it, then gets out of the way.
+
+![Hints beside the + button and the split button, below a tab that was clicked, and on the row of a space that was clicked](key-hints/preview.png)
+
+- **Resting on a button:** after half a second its shortcut appears beside it. This works for the sidebar button, new space,
+  settings, new tab, close tab, and splitting, zooming and closing a pane.
+- **After a click:** if a shortcut could have done it, the hint shows for three seconds. This also covers switching spaces, tabs,
+  panes and agents.
+- **It doesn't nag:** at most 5 reminders per shortcut, each one longer after the last (10 minutes, then 20, 40, 80). Once you
+  have used a shortcut three times for switching, zooming, the sidebar or the panel, those reminders stop.
+- **Your own keys:** it shows what you have set, and nothing for things without a shortcut.
+- **Never in the way:** a hint doesn't take the keyboard, and goes when the pointer gets to it.
+- **In the command palette,** under "Key hints": pause or resume.
+
+Hints on buttons know Herdr's own sidebar, tab row and pane header. If an update of Herdr changes one of these, its buttons
+get no hints until this mod is updated; the ones after a click keep working.
+
+**Settings:** add `props` to the block with the id `key-hints`, under `floating` in
+[your layout](#settings-and-going-back), for example
+`"content": { "mod": "key-hints", "props": { "times": 2 } }`. All are optional:
+
+| Prop | What it sets |
+| --- | --- |
+| `hover` | `false` shows no hints on buttons |
+| `times` | The most reminders per shortcut after a click, normally 5. `0` shows none |
+| `lang` | Language of the hints, `"en"` or `"zh"`; normally the system's |
+
+**Go back:** delete that block.
+
+[How it's built](key-hints/RECIPE.md)
+
 ## Install
 
 1. Make your own copy of Herdr's layout, with the app open. Herdr restores the layouts it ships (`main`, `terminals`,
@@ -135,6 +169,7 @@ agent without a title also the end of its screen, at most 1600 characters.
    ./install.sh explorer --layout my-layout     # becomes the Files panel
    ./install.sh status-bar --layout my-layout   # goes to the right end of the tab row
    ./install.sh auto-name --layout my-layout    # runs in the background, takes no room
+   ./install.sh key-hints --layout my-layout    # takes no room either
    ```
 
 To update, run `git pull` and the same command again. Without `--layout` the script only copies the mod, and you put
@@ -152,6 +187,7 @@ node --import ./test/stubs/register.mjs --test test/*.test.mjs   # Node 22.15+
 herdr-app check explorer/mods/explorer
 herdr-app check status-bar/mods/status-bar
 herdr-app check auto-name/mods/auto-name
+herdr-app check key-hints/mods/key-hints
 ```
 
 The tests run the mods against stand-ins for Herdr's modules (`test/stubs/`), with real `sh`, `git` and,
