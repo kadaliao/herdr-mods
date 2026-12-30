@@ -72,7 +72,7 @@ export function tabWish(tab, panes, terminals) {
     return { name: !name || name === lead.program.name ? "" : name, program: lead.program.name };
   }
   const title = telling(lead.title, about), told = title ?? telling(t?.report?.title, about);
-  const wish = { program: lead.program.name, terminal: lead.terminal };
+  const wish = { program: lead.program.name, terminal: lead.terminal, run: t?.foreground?.pid, working: lead.status === "working" };
   // Herdr takes a title with an @ in it for user@host and doesn't show it.
   if (told) return { ...wish, name: title && !title.includes("@") ? "" : cut(told, 40), about: told };
   return { ...wish, ask: true, turn: t?.turn ?? 0 };
@@ -84,16 +84,21 @@ const tilde = (path, home) => (home && (path === home || path.startsWith(`${home
 const strip = (id) => id.replace(/^.*\//, "");
 const holds = (outer, inner) => inner === outer || inner.startsWith(`${outer}/`);
 
+// What was there at the last look: a space's [folders, tasks], a tab's [terminal, turn, run].
+const last = (seen) => (seen ? JSON.parse(seen.fp) : [[], []]);
+
 // Whether a space went to another project since its last look: none of its folders is still there, holds one
 // of those or lies in one. Entering a repository from a plain folder ("~/work" to "~/work/shop") counts too.
 export function moved(seen, folders, git) {
-  const before = seen ? JSON.parse(seen.fp)[0] : [];
+  const [before] = last(seen);
   if (!before.length || !folders.length || folders.some((f) => before.includes(f))) return false;
   return (git && seen.git === false) || !folders.some((f) => before.some((b) => holds(b, f) || holds(f, b)));
 }
 
+export const PAUSE = 120000; // between two looks at one space for new tasks: some agents retitle all the time
+
 // Everything the model may see, and which of it it's asked about. `state`: { given, seen }. A name given for
-// another project isn't held: it is wrong now, not merely old.
+// another project, an earlier task or an earlier agent isn't held: it is wrong now, not merely old.
 export function plan({ spaces, panes, terminals, state, now, home, options, force = false }) {
   const byAddress = new Map(terminals.map((t) => [t.address, t]));
   const items = [], asks = [];
@@ -101,42 +106,58 @@ export function plan({ spaces, panes, terminals, state, now, home, options, forc
     const tabs = s.tabs.map((tab) => { const wish = tabWish(tab, panes, byAddress); return { tab, wish, whose: owner(tab, state.given[tab.id], now, wish.program) }; });
     const here = panes.filter((p) => p.terminal && s.tabs.some((t) => t.id === p.tab));
     const folders = [...new Set(here.map((p) => p.cwd).filter(Boolean))].slice(0, 4);
+    // Another agent than the one looked at last: a name the tab got before says nothing about this one.
+    const other = ({ tab, wish }) => Boolean(wish.ask && wish.run && wish.run !== last(state.seen[tab.id])[2]);
+    const told = tabs.map((t) => t.wish.about ?? (t.wish.ask && t.whose === "ours" && !other(t) ? t.tab.name : null));
+    const tasks = told.filter(Boolean), [was, had] = last(state.seen[s.id]);
+    const begun = (task) => Boolean(state.seen[s.id] && task && !had.includes(task));
     const item = {
       id: s.id, name: s.name, machine: s.machine ?? undefined, branch: s.branch ?? undefined,
       folders: (folders.length ? folders : [s.folder]).filter(Boolean).map((f) => tilde(f, s.machine ? null : home)),
-      doing: tabs.map(({ tab, wish, whose }) => ({
+      doing: tabs.map(({ tab, wish, whose }, i) => ({
         tab: tab.id, name: whose === "theirs" ? tab.name : undefined, program: wish.program,
         // The name a tab got from its screen stands in for the title its agent doesn't give.
-        title: wish.about ?? (wish.ask && whose === "ours" ? tab.name : wish.name || undefined),
+        title: told[i] ?? undefined, command: told[i] ? undefined : wish.name || undefined,
+        // Only who works, not who is done: the model takes a task that is done for one that no longer counts.
+        new: begun(told[i]) || undefined, working: wish.working || undefined,
       })).filter((d) => d.program || d.name),
     };
     items.push(item);
     const whose = owner(s, state.given[s.id], now);
     // Only an agent's task makes a space more than its folder, so only that is a reason to ask (again),
     // unless the person has rules of their own: those are for the folder names too.
-    const tasks = tabs.map(({ wish }, i) => wish.about ?? (wish.ask ? item.doing.find((d) => d.tab === tabs[i].tab.id)?.title : null)).filter(Boolean);
     if (options.spaces && whose !== "theirs" && (tasks.length || String(options.instructions ?? "").trim())) {
       const git = here.some((p) => p.branch);
-      asks.push({ kind: "space", id: s.id, name: s.name, whose, folder: folders[0] ?? s.folder, git, moved: moved(state.seen[s.id], item.folders, git), fp: JSON.stringify([[...item.folders].sort(), tasks]) });
+      const at = [...item.folders].sort();
+      asks.push({
+        kind: "space", id: s.id, name: s.name, whose, folder: folders[0] ?? s.folder, git, fp: JSON.stringify([at, tasks]),
+        moved: moved(state.seen[s.id], item.folders, git), fresh: tasks.some(begun),
+        // Its agents ended and nothing else happened: the name still tells what was done there.
+        over: !tasks.length && had.length > 0 && JSON.stringify(at) === JSON.stringify(was),
+      });
     }
     if (!options.tabs || !options.lines) continue;
-    for (const { tab, wish, whose } of tabs) {
-      if (wish.ask && whose !== "theirs") asks.push({ kind: "tab", id: tab.id, name: whose === "ours" ? tab.name : null, whose, program: wish.program, terminal: wish.terminal, fp: JSON.stringify([wish.terminal, wish.turn]) });
+    for (const t of tabs) {
+      const { tab, wish, whose } = t;
+      if (wish.ask && whose !== "theirs") asks.push({ kind: "tab", id: tab.id, name: whose === "ours" ? tab.name : null, whose, program: wish.program, terminal: wish.terminal, fresh: other(t), fp: JSON.stringify([wish.terminal, wish.turn, wish.run]) });
     }
   }
-  const held = (a) => a.whose === "ours" && !a.moved && !state.given[a.id].loose && now - state.given[a.id].at < options.hold;
-  const due = asks.filter((a) => force || (state.seen[a.id]?.fp !== a.fp && !held(a)));
+  const early = (a) => (a.fresh ? now - (state.seen[a.id]?.at ?? 0) < PAUSE : a.whose === "ours" && !state.given[a.id].loose && now - state.given[a.id].at < options.hold);
+  const due = asks.filter((a) => force || (state.seen[a.id]?.fp !== a.fp && !a.over && (a.moved || !early(a))));
   return { items, asks: due };
 }
 
 const RULES = `You keep the names in a developer's terminal app accurate. A space is a sidebar entry that groups tabs, usually for one project. A tab holds one coding agent or program. Name every item with "ask": true in the data below.
 
 When to change a name
-- Return the current name unchanged when it still fits. Change it only when it is generic (a bare folder like "~", "tmp", "app" or "video", a number, none at all), misleading or stale. A name that is merely not perfect stays.
+- A name fits when it says what is being worked on now. Return the current name unchanged when it does, even if you could word it a little better.
+- It doesn't fit when it is about work that is over, when it is only the project's name while an agent there has a task, or when it is generic (a bare folder like "~", "tmp", "app" or "video", a number, none at all).
 - Return null when there is too little to go on, such as an agent without a task yet.
 
 Spaces
-- What the space is about, usually the project: its folder's or repository's name is often right as it is. Add the topic only when several spaces share one project, or when the space is clearly about one piece of work.
+- What is being worked on there now: the task, which is the "title" of a tab, in a word or two, after the project's name where both fit ("shop-api-login"). The app can show the folder beside the name, so where only one fits, take the task.
+- Several tasks: go by the one with "new": true, it just began. Else by the one with "working": true, else by what they have in common. A single task counts either way.
+- No "title" in any tab: the folder's or repository's name is often right as it is, and a name from earlier work in that folder stays. A "command" is no task.
 - A folder that is no project, such as the home folder, says nothing: name the space after the task ("dotfiles-sync", never "home").
 - At most {max} columns (a CJK character takes 2), in the style of the folder names around it, often lowercase words joined by "-". Different from every other space's name, asked about or not.
 

@@ -64,7 +64,7 @@ test('a tab gets a name only where Herdr shows none', () => {
   assert.equal(wish([pane('a', 't1', CLAUDE, '✳ Fix login')]).name, '', 'the live title shows by itself');
   assert.equal(wish([pane('a', 't1', CLAUDE, '✳ Fix @mention bug')]).name, 'Fix @mention bug', 'Herdr hides a title with an @');
   assert.equal(wish([pane('a', 't1', AGY, 'agy --dangerously-sk ~/w/K/video')], [{ address: 't1', report: { title: '读取会话并制作视频' } }]).name, '读取会话并制作视频');
-  assert.deepEqual(wish([pane('a', 't1', AGY, 'agy')], [{ address: 't1', turn: 3, report: {} }]), { program: 'Antigravity', terminal: 't1', ask: true, turn: 3 });
+  assert.deepEqual(wish([{ ...pane('a', 't1', AGY, 'agy'), status: 'idle' }], [{ address: 't1', turn: 3, report: {}, foreground: { pid: 7 } }]), { program: 'Antigravity', terminal: 't1', run: 7, working: false, ask: true, turn: 3 });
   assert.equal(wish([pane('a', 't1', NODE)], [{ address: 't1', foreground: { argv: ['node', 'server.js'] } }]).name, 'server.js');
   assert.equal(wish([pane('a', 't1', { ...NODE, name: 'npm run dev' })], [{ address: 't1', foreground: { argv: ['npm run dev'] } }]).name, '', 'Herdr says it already');
   assert.equal(wish([pane('a', 't1', FISH), pane('b', 't2', NODE)], [{ address: 't2', foreground: { argv: ['node', 'x.js'] } }]).name, '', 'another tab');
@@ -84,10 +84,41 @@ test('what the model is asked about', () => {
   panes[0] = pane('a', 't1', CLAUDE, '✳ Add payments');
   assert.deepEqual(at({ seen }).asks.map((a) => a.id), ['s1']);
   spaces[0] = space('s1', 'app-login', [tab('a')], { named: true });
-  assert.equal(at({ seen, given: { s1: { name: 'app-login', was: 'app', at: 1e7 - 60000 } } }).asks.length, 0, 'given a minute ago');
-  assert.equal(at({ seen, given: { s1: { name: 'app-login', was: 'app', at: 1e7 - 3600000 } } }).asks.length, 1);
+  const given = (ago) => ({ s1: { name: 'app-login', was: 'app', at: 1e7 - ago } }), looked = (ago) => ({ ...seen, s1: { ...seen.s1, at: 1e7 - ago } });
+  assert.equal(at({ seen: looked(60000), given: given(60000) }).asks.length, 0, 'looked at a minute ago');
+  const [anew] = at({ seen: looked(150000), given: given(150000) }).asks;
+  assert.equal(anew.id, 's1'); assert.equal(anew.fresh, true, 'a new task: the name is not held');
+  panes[0] = pane('a', 't1', CLAUDE, '✳ Fix login', '/home/me/app/api');
+  assert.equal(at({ seen: looked(150000), given: given(150000) }).asks.length, 0, 'the same task in a subfolder: held');
+  assert.equal(at({ seen, given: given(3600000) }).asks.length, 1);
   assert.equal(at({}, { options: { ...OPTIONS, spaces: false } }).asks.length, 1);
   assert.deepEqual(at({}, { options: { ...OPTIONS, lines: 0 } }).asks.filter((a) => a.kind === 'tab'), [], 'no screen, no question');
+});
+
+test('the model hears which task is new and who works', () => {
+  const spaces = [space('s1', 'app', [tab('a'), tab('b')])], record = (tasks) => ({ s1: { fp: JSON.stringify([['~/app'], tasks]), at: 1 } });
+  const panes = [{ ...pane('a', 't1', CLAUDE, '✳ Fix login'), status: 'idle' }, { ...pane('b', 't2', CLAUDE, '✳ Add payments'), status: 'working' }];
+  const at = (tasks, instructions = '') => plan({ spaces, panes, terminals: [], state: { given: {}, seen: tasks ? record(tasks) : {} }, now: 1e7, home: '/home/me', options: { ...OPTIONS, instructions } });
+  const about = (tasks) => at(tasks).items[0].doing.map((d) => [d.title, d.working, d.new]);
+  assert.deepEqual(about(['Fix login']), [['Fix login', undefined, undefined], ['Add payments', true, true]]);
+  assert.deepEqual(about(null).map((d) => d[2]), [undefined, undefined], 'a first look has nothing to compare with');
+  assert.equal(at(['Fix login']).asks[0].fresh, true);
+  const [server] = plan({ spaces: [space('s2', 'web', [tab('c')])], panes: [pane('c', 't3', NODE)], terminals: [{ address: 't3', foreground: { argv: ['node', 'server.js'] } }], state: { given: {}, seen: {} }, now: 1e7, home: '/home/me', options: OPTIONS }).items;
+  assert.equal(server.doing[0].command, 'server.js'); assert.equal(server.doing[0].title, undefined, 'a program is no task');
+  assert.equal(at(['Fix login', 'Add payments', 'Write docs']).asks[0].fresh, false, 'one that ended is no new task');
+  // The agents are gone: the name keeps telling what was done there, also with rules for spaces without agents.
+  for (const p of panes) Object.assign(p, { program: FISH, title: '~/app', status: null });
+  assert.deepEqual(at(['Fix login'], 'In Chinese.').asks, []); assert.equal(at(null, 'In Chinese.').asks.length, 1);
+});
+
+test('a name a tab got for one agent says nothing about the next', () => {
+  const spaces = [space('s1', 'app', [tab('a', { name: 'make video', named: true })])], panes = [pane('a', 't1', AGY, 'agy')];
+  const at = (pid, seen, ago = 600000) => plan({ spaces, panes, terminals: [{ address: 't1', turn: 0, foreground: { pid } }], state: { given: { a: { name: 'make video', was: '1', at: 1e7 - ago } }, seen: seen ? { a: { fp: JSON.stringify(seen), at: 1e7 - ago } } : {} }, now: 1e7, home: '/home/me', options: OPTIONS });
+  const same = at(7, ['t1', 0, 7]), next = at(8, ['t1', 0, 7]);
+  assert.deepEqual(same.asks.map((a) => a.id), ['s1']); assert.equal(same.items[0].doing[0].title, 'make video');
+  assert.deepEqual(next.asks.map((a) => [a.id, a.fresh]), [['a', true]]); assert.equal(next.items[0].doing[0].title, undefined);
+  assert.deepEqual(at(8, ['t1', 0, 7], 60000).asks, [], 'not twice in two minutes');
+  assert.equal(at(8, null).asks[0].fresh, true, 'named after a program before'); assert.equal(at(undefined, ['t1', 0, null]).items[0].doing[0].title, 'make video', 'a core that tells no pid');
 });
 
 test('another project is not a subfolder', () => {
@@ -171,7 +202,7 @@ test('by itself: waits for a name to settle, asks once, leaves typed names alone
   assert.deepEqual(names(), ['Login!', '1', 'mine', 'film']); assert.equal(world.runs.length, runs);
 });
 
-test('another project: the name follows soon, a new task in the same one waits', async (t) => {
+test('another project or task: the name follows soon, a subfolder waits', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: 1e9 });
   const { mod, dir } = stage('cat "$ANSWER"'); process.env.ANSWER = path.join(dir, 'answer');
   const says = (name) => fs.writeFileSync(process.env.ANSWER, JSON.stringify({ names: { s1: name } }));
@@ -179,15 +210,32 @@ test('another project: the name follows soon, a new task in the same one waits',
   let calls = 0, job = null; const cx = { spawn: (f) => { calls++; job = f(cx); } };
   const wait = async (seconds) => { for (let i = 0; i < seconds; i += 5) { t.mock.timers.tick(5000); job = null; mod.tick(cx); await job; } };
   says('salon-login'); go('/home/me/salon', '✳ Fix login'); await wait(120); assert.equal(names()[0], 'salon-login'); assert.equal(calls, 1);
-  says('salon-pay'); go('/home/me/salon/api', '✳ Add payments'); await wait(20 * 60); assert.equal(names()[0], 'salon-login'); assert.equal(calls, 1, 'the same project: held');
-  says('mods'); go('/home/me/herdr-mods', '✳ Rename'); await wait(20); assert.equal(calls, 1, 'not while it may be passing through');
-  await wait(20); assert.equal(names()[0], 'mods'); assert.equal(calls, 2);
-  await wait(20 * 60); assert.equal(calls, 2, 'once');
-  // No name for the next project yet: the old one isn't held, so the task there gets its chance after 10 minutes.
-  says(null); go('/home/me/blog', '✳ Look around'); await wait(40); assert.equal(names()[0], 'mods'); assert.equal(calls, 3);
-  says('blog-rss'); go('/home/me/blog', '✳ Add a feed'); await wait(9 * 60); assert.equal(calls, 3); await wait(2 * 60); assert.equal(names()[0], 'blog-rss');
+  says('salon-api'); go('/home/me/salon/api', '✳ Fix login'); await wait(20 * 60); assert.equal(names()[0], 'salon-login'); assert.equal(calls, 1, 'the same work: held');
+  says('salon-pay'); go('/home/me/salon/api', '✳ Add payments'); await wait(40); assert.equal(names()[0], 'salon-pay'); assert.equal(calls, 2, 'a new task in the same project');
+  // A title that keeps changing costs one look every two and a half minutes, not one a minute.
+  for (let i = 0; i < 10; i++) { go('/home/me/salon/api', `✳ Step ${'abcdefghij'[i]}`); await wait(60); }
+  assert.ok(calls >= 5 && calls <= 7, `${calls} calls`); calls = 2;
+  says('mods'); go('/home/me/herdr-mods', '✳ Rename'); await wait(20); assert.equal(calls, 2, 'not while it may be passing through');
+  await wait(50); assert.equal(names()[0], 'mods'); assert.equal(calls, 3);
+  await wait(20 * 60); assert.equal(calls, 3, 'once');
+  // No name for the next project yet: its first real task gets its chance soon.
+  says(null); go('/home/me/blog', '✳ Look around'); await wait(40); assert.equal(names()[0], 'mods'); assert.equal(calls, 4);
+  says('blog-rss'); go('/home/me/blog', '✳ Add a feed'); await wait(60); assert.equal(calls, 4); await wait(2 * 60); assert.equal(names()[0], 'blog-rss');
   // A name the person typed stays, wherever the space goes.
-  world.spaces[0].name = 'Mine'; says('other'); go('/home/me/other', '✳ Try'); await wait(60 * 60); assert.equal(names()[0], 'Mine'); assert.equal(calls, 4);
+  world.spaces[0].name = 'Mine'; says('other'); go('/home/me/other', '✳ Try'); await wait(60 * 60); assert.equal(names()[0], 'Mine'); assert.equal(calls, 5);
+});
+
+test('a new agent without a title: its tab gets its own name, or Herdr\'s when there is none', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1e9 });
+  const { mod, dir } = stage('cat "$ANSWER"'); process.env.ANSWER = path.join(dir, 'answer');
+  const says = (name) => fs.writeFileSync(process.env.ANSWER, JSON.stringify({ names: { b: name } }));
+  const start = (pid) => { world.terminals[1] = { address: 't2', turn: 0, foreground: { pid } }; };
+  let job = null; const cx = { spawn: (f) => { job = f(cx); } };
+  const wait = async (seconds) => { for (let i = 0; i < seconds; i += 5) { t.mock.timers.tick(5000); job = null; mod.tick(cx); await job; } };
+  says('make video'); start(7); await wait(60); assert.equal(names()[3], 'make video');
+  says('sort photos'); await wait(60 * 60); assert.equal(names()[3], 'make video', 'the same agent');
+  start(8); await wait(60); assert.equal(names()[3], 'sort photos');
+  says(null); start(9); await wait(180); assert.equal(names()[3], '1');
 });
 
 test('a program ends, its tab goes back to Herdr; pause and a hidden window stop things', async (t) => {

@@ -81,9 +81,10 @@ interface of its own, and names you typed stay as they are.
 
 ![The sidebar and tab row before and after: both shop-api spaces have their own name, and the tab shows a task instead of a command line](auto-name/preview.png)
 
-- **Spaces:** Haiku names them from the folder and the agents' tasks, and keeps a name that fits. It is asked again only
-  when a task changed, normally at most every 10 minutes, and never while the window is hidden or fully covered. A space
-  that goes to another project gets its new name within a minute or two.
+- **Spaces:** Haiku names them after what is being worked on there now, from the agents' tasks and the folder, and keeps a
+  name that still fits. When a new agent or task begins, or the space goes to another project, the new name comes within
+  a minute or two, three at most. Other changes wait up to half an hour. Nothing is asked while the window is hidden or
+  fully covered; it catches up when you come back.
 - **Tabs:** Herdr already shows an agent's live title, so only the others get a name: a program is named after its
   command, an agent whose title holds no task after the task it reports. When the program ends, Herdr's own name returns.
 - **Your names are yours:** it never changes a name you typed, nor one of its own that you changed. Clear a name to
@@ -93,8 +94,8 @@ interface of its own, and names you typed stay as they are.
 **Needs** [Claude Code](https://claude.com/claude-code), installed and logged in (the `claude` command). Each look uses
 a little of that account.
 
-**What the model gets to see:** names of spaces and tabs, folders, Git branches, machine names and agents' titles. For an
-agent without a title also the end of its screen, at most 1600 characters.
+**What the model gets to see:** names of spaces and tabs, folders, Git branches, machine names, and agents' titles and
+whether they are working. For an agent without a title also the end of its screen, at most 1600 characters.
 
 **Settings:** add `props` to the block with the id `auto-name`, under `floating` in
 [your layout](#settings-and-going-back), for example
@@ -106,7 +107,7 @@ agent without a title also the end of its screen, at most 1600 characters.
 | `spaces`, `tabs` | `false` leaves spaces or tabs alone |
 | `model` | `"haiku"`, or another name `claude --model` takes. `false` uses no model: only tabs are named, by rule |
 | `lines` | For an agent without a title, how many lines to read above its screen, normally 40. `0` never sends a screen |
-| `minutes`, `hold` | The least minutes between looks (10), and how long a given name stays (30). Going to another project skips both |
+| `minutes`, `hold` | The least minutes between looks (10), and how long a given name stays (30). A new task, a new agent or another project skips both |
 | `max` | The longest space name in columns, normally 18; a Chinese character takes 2 |
 | `command` | Another model command: it reads the prompt on standard input and prints JSON |
 | `lang` | Language of the notifications, `"en"` or `"zh"`; normally the system's |
